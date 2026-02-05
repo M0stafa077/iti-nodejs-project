@@ -63,6 +63,63 @@ export async function getAllUsers(req: Request, res: Response): Promise<Response
   );
 }
 
+function parseDateParam(value: string | undefined): Date | undefined {
+  if (!value || typeof value !== 'string') return undefined;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return new Date(value + 'T00:00:00.000Z');
+  }
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? undefined : d;
+}
+
+function parseToEndOfDay(value: string | undefined): Date | undefined {
+  if (!value || typeof value !== 'string') return undefined;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return new Date(value + 'T23:59:59.999Z');
+  }
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? undefined : d;
+}
+
+export async function searchUsers(req: Request, res: Response): Promise<Response> {
+  const query = req.query as {
+    q?: string;
+    page?: string;
+    limit?: string;
+    fromDate?: string;
+    toDate?: string;
+  };
+  const page = Math.max(1, parseInt(query.page ?? '1', 10) || 1);
+  const limit = Math.min(100, Math.max(1, parseInt(query.limit ?? '10', 10) || 10));
+  const fromDate = parseDateParam(query.fromDate);
+  const toDate = parseToEndOfDay(query.toDate);
+
+  const { data, currentPage, totalPages, totalCount } =
+    await userService.searchUsers({
+      q: query.q,
+      page,
+      limit,
+      fromDate,
+      toDate
+    });
+
+  const pagination = {
+    currentPage,
+    totalPages,
+    totalCount,
+    limit,
+    hasNextPage: page < totalPages,
+    hasPrevPage: page > 1
+  };
+
+  return ApiResponse.successWithPagination(
+    res,
+    data,
+    pagination,
+    'Users search completed successfully'
+  );
+}
+
 export async function getUserById(
   req: AuthenticatedRequest,
   res: Response

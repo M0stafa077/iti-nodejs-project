@@ -166,6 +166,25 @@ export interface PaginationOptions {
   sort?: Record<string, 1 | -1> | undefined;
 }
 
+export interface SearchPostsOptions {
+  q?: string | undefined;
+  page?: number | undefined;
+  limit?: number | undefined;
+  sort?: Record<string, 1 | -1> | undefined;
+  fromDate?: Date | undefined;
+  toDate?: Date | undefined;
+  tags?: string[] | undefined;
+}
+
+export interface SearchUsersOptions {
+  q?: string | undefined;
+  page?: number | undefined;
+  limit?: number | undefined;
+  sort?: Record<string, 1 | -1> | undefined;
+  fromDate?: Date | undefined;
+  toDate?: Date | undefined;
+}
+
 export interface PaginatedResult<T> {
   data: T[];
   totalCount: number;

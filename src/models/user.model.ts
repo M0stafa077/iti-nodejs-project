@@ -52,5 +52,6 @@ const userSchema = new Schema<IUser>(
 
 userSchema.index({ email: 1 }, { unique: true });
 userSchema.index({ createdAt: -1 });
+userSchema.index({ name: 'text', email: 'text' });
 
 export const User: Model<IUser> = mongoose.model<IUser>('User', userSchema);

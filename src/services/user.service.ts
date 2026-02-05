@@ -1,10 +1,12 @@
+import { AppError } from '@/utils';
 import { User } from '../models/index';
 import type {
   IUser,
   IUserInput,
   IUserUpdate,
   PaginationOptions,
-  PaginatedResult
+  PaginatedResult,
+  SearchUsersOptions
 } from '../types/index';
 
 export async function create(userData: IUserInput): Promise<IUser> {
@@ -72,4 +74,51 @@ export async function removeProfilePicture(userId: string): Promise<IUser | null
     { $unset: { profilePicture: 1, profilePictureFileId: 1 } },
     { new: true, runValidators: true }
   );
+}
+
+export async function searchUsers(
+  options: SearchUsersOptions = {}
+): Promise<PaginatedResult<IUser>> {
+  const {
+    q,
+    page = 1,
+    limit = 10,
+    sort = { createdAt: -1 },
+    fromDate,
+    toDate
+  } = options;
+
+  const conditions: Record<string, unknown>[] = [];
+
+  if (q?.trim()) {
+    conditions.push({ $text: { $search: q.trim() } });
+  }
+  if (fromDate) {
+    conditions.push({ createdAt: { $gte: fromDate } });
+  }
+  if (toDate) {
+    conditions.push({ createdAt: { $lte: toDate } });
+  }
+
+  if (conditions.length === 0) {
+    throw AppError.badRequest([
+      { message: 'At least one of q or date range is required' }
+    ]);
+  }
+
+  const query = conditions.length === 1 ? conditions[0]! : { $and: conditions };
+  const skip = (page - 1) * limit;
+
+  const [data, totalCount] = await Promise.all([
+    User.find(query).skip(skip).limit(limit).sort(sort),
+    User.countDocuments(query)
+  ]);
+
+  return {
+    data,
+    totalCount,
+    totalPages: Math.ceil(totalCount / limit),
+    currentPage: page,
+    limit
+  };
 }

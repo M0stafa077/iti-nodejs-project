@@ -12,7 +12,8 @@ import {
   getUserSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
-  changePasswordSchema
+  changePasswordSchema,
+  searchUsersSchema
 } from '@/schemas/user';
 import { getUserLikesSchema } from '@/schemas/like';
 import type { AuthenticatedRequest } from '@/types';
@@ -102,6 +103,24 @@ router.get(
   ): Promise<Response | undefined> => {
     try {
       return await userController.getAllUsers(req, res);
+    } catch (error) {
+      next(error);
+      return undefined;
+    }
+  }
+);
+
+router.get(
+  '/search',
+  authorize('admin'),
+  validateSchema(searchUsersSchema),
+  async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<Response | undefined> => {
+    try {
+      return await userController.searchUsers(req, res);
     } catch (error) {
       next(error);
       return undefined;

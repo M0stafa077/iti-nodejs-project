@@ -6,7 +6,8 @@ import {
   createPostSchema,
   updatePostSchema,
   getPostSchema,
-  deletePostImageSchema
+  deletePostImageSchema,
+  searchPostsSchema
 } from '@/schemas/post';
 import { getPostCommentsSchema } from '@/schemas/comment';
 import type { AuthenticatedRequest } from '@/types';
@@ -26,6 +27,14 @@ router.post(
 router.get('/', async (req: Request, res: Response) => {
   return await postController.getAllPosts(req as AuthenticatedRequest, res);
 });
+
+router.get(
+  '/search',
+  validateSchema(searchPostsSchema),
+  async (req: Request, res: Response) => {
+    return await postController.searchPosts(req as AuthenticatedRequest, res);
+  }
+);
 
 router.post(
   '/:id/images',
