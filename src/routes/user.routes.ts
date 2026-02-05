@@ -1,7 +1,8 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { validateSchema, authenticate, authorize } from '../middlewares/index';
-import { userController } from '../controllers/index';
+import { userController, likeController } from '../controllers/index';
 import { updateUserSchema, getUserSchema } from '../schemas/user/index';
+import { getUserLikesSchema } from '../schemas/like';
 import type { AuthenticatedRequest } from '../types/index';
 
 const router = Router();
@@ -22,6 +23,14 @@ router.get(
       next(error);
       return undefined;
     }
+  }
+);
+
+router.get(
+  '/:userId/likes',
+  validateSchema(getUserLikesSchema),
+  async (req: Request, res: Response) => {
+    return await likeController.getUserLikes(req as AuthenticatedRequest, res);
   }
 );
 

@@ -3,16 +3,9 @@ import type {
   IUser,
   IUserInput,
   IUserUpdate,
-  PaginationOptions
+  PaginationOptions,
+  PaginatedResult
 } from '../types/index';
-
-interface UserFindAllResult {
-  users: IUser[];
-  totalCount: number;
-  totalPages: number;
-  currentPage: number;
-  limit: number;
-}
 
 export async function create(userData: IUserInput): Promise<IUser> {
   const user = new User(userData);
@@ -21,7 +14,7 @@ export async function create(userData: IUserInput): Promise<IUser> {
 
 export async function findAll(
   options: PaginationOptions = {}
-): Promise<UserFindAllResult> {
+): Promise<PaginatedResult<IUser>> {
   const { page = 1, limit = 10, sort = { createdAt: -1 } } = options;
   const skip = (page - 1) * limit;
 
@@ -31,7 +24,7 @@ export async function findAll(
   ]);
 
   return {
-    users,
+    data: users,
     totalCount,
     totalPages: Math.ceil(totalCount / limit),
     currentPage: page,

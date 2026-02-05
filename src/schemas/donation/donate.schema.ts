@@ -1,14 +1,14 @@
-import Joi from 'joi';
+import { z } from 'zod';
 import type { ValidationSchema } from '../../types/index';
 
-const donateJoiSchema = Joi.object({
-  amount: Joi.number().min(5).required().messages({
-    'number.base': 'Amount must be a number',
-    'number.min': 'Amount must be at least 5',
-    'any.required': 'Amount is required'
-  })
+const donateBodySchema = z.object({
+  amount: z
+    .number({ error: 'Amount is required' })
+    .min(5, 'Amount must be at least 5')
 });
 
 export const donateSchema: ValidationSchema = {
-  body: donateJoiSchema
+  body: donateBodySchema
 };
+
+export type DonateInput = z.infer<typeof donateBodySchema>;

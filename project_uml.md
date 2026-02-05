@@ -39,8 +39,23 @@ classDiagram
         +Date updatedAt
     }
 
+    class Comment {
+        +String content
+        +ObjectId postId
+        +ObjectId userId
+        +ObjectId parentCommentId
+        +Number likes
+        +Boolean isEdited
+        +Date editedAt
+        +Date createdAt
+        +Date updatedAt
+    }
+
     %% Relationships
     User "1" -- "0..*" Post : has (userId ref)
+    User "1" -- "0..*" Comment : writes
+    Post "1" -- "0..*" Comment : has
+    Comment "0..1" -- "0..*" Comment : replies (parentCommentId ref)
 
     %% Services
     class UserService {
@@ -72,11 +87,21 @@ classDiagram
         +updateDonationStatus(body)
     }
 
+    class CommentService {
+        +createComment(data, userId)
+        +getCommentsForPost(query, userId)
+        +getCommentById(id, userId)
+        +updateCommentById(id, data, userId)
+        +deleteCommentById(id, userId)
+    }
+
     %% Service -> Model Dependencies
     UserService ..> User : uses
     PostService ..> Post : uses
     AuthService ..> User : uses
     DonationService ..> Donation : uses
+    CommentService ..> Comment : uses
+    CommentService ..> Post : checks existence
 
     %% Controllers
     class UserController {
@@ -105,12 +130,22 @@ classDiagram
         +webhook(req, res)
     }
 
+    class CommentController {
+        +createComment(req, res)
+        +getCommentsForPost(req, res)
+        +getAllComments(req, res)
+        +getCommentById(req, res)
+        +updateComment(req, res)
+        +deleteComment(req, res)
+    }
+
     %% Controller -> Service Dependencies
     UserController ..> UserService : uses
     PostController ..> PostService : uses
     AuthController ..> AuthService : uses
     AuthController ..> UserService : uses
     DonationController ..> DonationService : uses
+    CommentController ..> CommentService : uses
 
 ```
 
@@ -160,6 +195,22 @@ classDiagram
   - `POST /webhook` - Handle Kashier webhook (no authentication)
 - **Schemas**: `donateSchema`
   - Validates donation amount (minimum 5, required)
+
+### Comment Module
+
+- **Controller**: `CommentController`
+  - Handles CRUD operations for comments.
+- **Service**: `CommentService`
+  - Manages comment logic including ownership checks and nested replies.
+- **Model**: `Comment`
+  - Mongoose schema for comments with fields for content, likes, and parent/subs relationships.
+- **Routes**: `/api/comments`
+  - `POST /` - Create comment
+  - `GET /` - Get all comments (filtered)
+  - `GET /:id` - Get specific comment
+  - `PATCH /:id` - Update comment
+  - `DELETE /:id` - Delete comment
+  - `GET /posts/:postId/comments` - Nested endpoint for post comments
 
 ---
 
@@ -225,22 +276,28 @@ sequenceDiagram
 
 ### All API Endpoints
 
-| Method        | Endpoint                | Auth       | Validation          | Description       |
-| ------------- | ----------------------- | ---------- | ------------------- | ----------------- |
+| Method        | Endpoint                | Auth       | Validation             | Description       |
+| ------------- | ----------------------- | ---------- | ---------------------- | ----------------- |
 | **Auth**      |
-| POST          | `/api/auth/signup`      | ❌         | ✅ signupSchema     | Register new user |
-| POST          | `/api/auth/login`       | ❌         | ✅ loginSchema      | Login user        |
+| POST          | `/api/auth/signup`      | ❌         | ✅ signupSchema        | Register new user |
+| POST          | `/api/auth/login`       | ❌         | ✅ loginSchema         | Login user        |
 | **Users**     |
-| GET           | `/api/users`            | ✅ (admin) | ❌                  | Get all users     |
-| GET           | `/api/users/:id`        | ✅         | ✅ getUserSchema    | Get user by ID    |
-| PATCH         | `/api/users/:id`        | ✅         | ✅ updateUserSchema | Update user       |
-| DELETE        | `/api/users/:id`        | ✅         | ✅ getUserSchema    | Delete user       |
+| GET           | `/api/users`            | ✅ (admin) | ❌                     | Get all users     |
+| GET           | `/api/users/:id`        | ✅         | ✅ getUserSchema       | Get user by ID    |
+| PATCH         | `/api/users/:id`        | ✅         | ✅ updateUserSchema    | Update user       |
+| DELETE        | `/api/users/:id`        | ✅         | ✅ getUserSchema       | Delete user       |
 | **Posts**     |
-| POST          | `/api/posts`            | ✅         | ✅ createPostSchema | Create post       |
-| GET           | `/api/posts`            | ✅         | ❌                  | Get all posts     |
-| GET           | `/api/posts/:id`        | ✅         | ✅ getPostSchema    | Get post by ID    |
-| PATCH         | `/api/posts/:id`        | ✅         | ✅ updatePostSchema | Update post       |
-| DELETE        | `/api/posts/:id`        | ✅         | ✅ getPostSchema    | Delete post       |
+| POST          | `/api/posts`            | ✅         | ✅ createPostSchema    | Create post       |
+| GET           | `/api/posts`            | ✅         | ❌                     | Get all posts     |
+| GET           | `/api/posts/:id`        | ✅         | ✅ getPostSchema       | Get post by ID    |
+| PATCH         | `/api/posts/:id`        | ✅         | ✅ updatePostSchema    | Update post       |
+| DELETE        | `/api/posts/:id`        | ✅         | ✅ getPostSchema       | Delete post       |
 | **Donations** |
-| POST          | `/api/donation`         | ✅         | ✅ donateSchema     | Create donation   |
-| POST          | `/api/donation/webhook` | ❌         | ❌                  | Kashier webhook   |
+| POST          | `/api/donation`         | ✅         | ✅ donateSchema        | Create donation   |
+| POST          | `/api/donation/webhook` | ❌         | ❌                     | Kashier webhook   |
+| **Comments**  |
+| POST          | `/api/comments`         | ✅         | ✅ createCommentSchema | Create comment    |
+| GET           | `/api/comments`         | ✅         | ✅ getCommentsSchema   | Get comments      |
+| GET           | `/api/comments/:id`     | ✅         | ✅ getCommentSchema    | Get comment by ID |
+| PATCH         | `/api/comments/:id`     | ✅         | ✅ updateCommentSchema | Update comment    |
+| DELETE        | `/api/comments/:id`     | ✅         | ✅ deleteCommentSchema | Delete comment    |

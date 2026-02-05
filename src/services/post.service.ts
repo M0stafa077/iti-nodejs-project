@@ -1,18 +1,11 @@
-import { Post } from '../models/index';
+import { Post } from '../models';
 import type {
   IPost,
   IPostInput,
   IPostUpdate,
-  PaginationOptions
-} from '../types/index';
-
-interface PostFindAllResult {
-  posts: IPost[];
-  totalCount: number;
-  totalPages: number;
-  currentPage: number;
-  limit: number;
-}
+  PaginationOptions,
+  PaginatedResult
+} from '../types';
 
 export async function create(postData: IPostInput): Promise<IPost> {
   const post = new Post(postData);
@@ -21,7 +14,7 @@ export async function create(postData: IPostInput): Promise<IPost> {
 
 export async function findAll(
   options: PaginationOptions = {}
-): Promise<PostFindAllResult> {
+): Promise<PaginatedResult<IPost>> {
   const { page = 1, limit = 10, sort = { createdAt: -1 } } = options;
   const skip = (page - 1) * limit;
 
@@ -35,7 +28,7 @@ export async function findAll(
   ]);
 
   return {
-    posts,
+    data: posts,
     totalCount,
     totalPages: Math.ceil(totalCount / limit),
     currentPage: page,

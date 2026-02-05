@@ -3,6 +3,7 @@ import type { IPost } from '../types/index';
 
 interface PostDocument extends IPost {
   __v?: number;
+  likesCount?: number;
 }
 
 const postSchema = new Schema<IPost>(
@@ -40,13 +41,26 @@ const postSchema = new Schema<IPost>(
   {
     timestamps: true,
     toJSON: {
+      virtuals: true,
       transform(_doc, ret: Partial<PostDocument>) {
         delete ret.__v;
         return ret;
       }
+    },
+    toObject: {
+      virtuals: true
     }
   }
 );
+
+// Virtual for dynamic likes count from Like collection
+postSchema.virtual('likesCount', {
+  ref: 'Like',
+  localField: '_id',
+  foreignField: 'targetId',
+  count: true,
+  match: { targetType: 'post' }
+});
 
 postSchema.index({ createdAt: -1 });
 postSchema.index({ userId: 1 });

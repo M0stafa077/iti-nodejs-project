@@ -1,12 +1,15 @@
-import Joi from 'joi';
+import { z } from 'zod';
 import type { ValidationSchema } from '../../types/index';
 
+const getPostParamsSchema = z.object({
+  id: z
+    .string({ error: 'Post ID is required' })
+    .length(24, 'Post ID must be 24 characters long')
+    .regex(/^[a-f0-9]+$/i, 'Post ID must be a valid hex string')
+});
+
 export const getPostSchema: ValidationSchema = {
-  params: Joi.object({
-    id: Joi.string().hex().length(24).required().messages({
-      'string.hex': 'Post ID must be a valid hex string',
-      'string.length': 'Post ID must be 24 characters long',
-      'any.required': 'Post ID is required'
-    })
-  })
+  params: getPostParamsSchema
 };
+
+export type GetPostParams = z.infer<typeof getPostParamsSchema>;

@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
 import type { Document, Types } from 'mongoose';
-import type Joi from 'joi';
+import type { ZodSchema } from 'zod';
 
 // ============================================
 // User Types
@@ -175,9 +175,9 @@ export interface PaginationMeta {
 // ============================================
 
 export interface ValidationSchema {
-  body?: Joi.ObjectSchema | undefined;
-  params?: Joi.ObjectSchema | undefined;
-  query?: Joi.ObjectSchema | undefined;
+  body?: ZodSchema | undefined;
+  params?: ZodSchema | undefined;
+  query?: ZodSchema | undefined;
 }
 
 export interface ValidationError {
@@ -223,3 +223,15 @@ export type AuthenticatedHandler = (
   res: Response,
   next: NextFunction
 ) => Promise<Response | void>;
+
+// ============================================
+// Like Types
+// ============================================
+export type {
+  LikeTargetType,
+  ILike,
+  ILikeWithTimestamps,
+  ToggleLikeResult,
+  LikesCountResult,
+  CheckLikeResult
+} from './likes';

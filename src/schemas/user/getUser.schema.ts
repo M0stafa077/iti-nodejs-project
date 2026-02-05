@@ -1,12 +1,15 @@
-import Joi from 'joi';
+import { z } from 'zod';
 import type { ValidationSchema } from '../../types/index';
 
+const getUserParamsSchema = z.object({
+  id: z
+    .string({ error: 'User ID is required' })
+    .length(24, 'User ID must be 24 characters long')
+    .regex(/^[a-f0-9]+$/i, 'User ID must be a valid hex string')
+});
+
 export const getUserSchema: ValidationSchema = {
-  params: Joi.object({
-    id: Joi.string().hex().length(24).required().messages({
-      'string.hex': 'User ID must be a valid hex string',
-      'string.length': 'User ID must be 24 characters long',
-      'any.required': 'User ID is required'
-    })
-  })
+  params: getUserParamsSchema
 };
+
+export type GetUserParams = z.infer<typeof getUserParamsSchema>;

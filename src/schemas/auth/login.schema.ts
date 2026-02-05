@@ -1,16 +1,17 @@
-import Joi from 'joi';
+import { z } from 'zod';
 import type { ValidationSchema } from '../../types/index';
 
-const loginJoiSchema = Joi.object({
-  email: Joi.string().email().required().messages({
-    'any.required': 'Email is required',
-    'string.email': 'Email must be a valid email address'
-  }),
-  password: Joi.string().required().messages({
-    'any.required': 'Password is required'
-  })
+const loginBodySchema = z.object({
+  email: z
+    .string({ error: 'Email is required' })
+    .email('Email must be a valid email address'),
+  password: z
+    .string({ error: 'Password is required' })
+    .min(1, 'Password is required')
 });
 
 export const loginSchema: ValidationSchema = {
-  body: loginJoiSchema
+  body: loginBodySchema
 };
+
+export type LoginInput = z.infer<typeof loginBodySchema>;

@@ -17,38 +17,147 @@ export class AppError extends Error {
     Error.captureStackTrace(this, this.constructor);
   }
 
+  static badRequest(message?: string): AppError;
+  static badRequest(errors?: AppErrorDetails[]): AppError;
+  static badRequest(errors?: AppErrorDetails[], message?: string): AppError;
   static badRequest(
-    message = 'Bad request',
-    errors: AppErrorDetails[] = []
+    arg1: string | AppErrorDetails[] = 'Bad request',
+    arg2: AppErrorDetails[] | string = []
   ): AppError {
+    if (Array.isArray(arg1)) {
+      const errors = arg1;
+      const message = typeof arg2 === 'string' ? arg2 : 'Bad request';
+      return new AppError(message, 400, errors);
+    }
+
+    const message = arg1;
+    const errors = Array.isArray(arg2) ? arg2 : [];
     return new AppError(message, 400, errors);
   }
 
-  static notFound(message = 'Resource not found'): AppError {
-    return new AppError(message, 404, []);
+  static unauthorized(message?: string): AppError;
+  static unauthorized(errors?: AppErrorDetails[]): AppError;
+  static unauthorized(errors?: AppErrorDetails[], message?: string): AppError;
+  static unauthorized(
+    arg1: string | AppErrorDetails[] = 'Unauthorized',
+    arg2: AppErrorDetails[] | string = []
+  ): AppError {
+    if (Array.isArray(arg1)) {
+      const errors = arg1;
+      const message = typeof arg2 === 'string' ? arg2 : 'Unauthorized';
+      return new AppError(message, 401, errors);
+    }
+
+    const message = arg1;
+    const errors = Array.isArray(arg2) ? arg2 : [];
+    return new AppError(message, 401, errors);
   }
 
-  static conflict(message = 'Conflict'): AppError {
-    return new AppError(message, 409, []);
+  static forbidden(message?: string): AppError;
+  static forbidden(errors?: AppErrorDetails[]): AppError;
+  static forbidden(errors?: AppErrorDetails[], message?: string): AppError;
+  static forbidden(
+    arg1: string | AppErrorDetails[] = 'Forbidden resource',
+    arg2: AppErrorDetails[] | string = []
+  ): AppError {
+    if (Array.isArray(arg1)) {
+      const errors = arg1;
+      const message = typeof arg2 === 'string' ? arg2 : 'Forbidden resource';
+      return new AppError(message, 403, errors);
+    }
+
+    const message = arg1;
+    const errors = Array.isArray(arg2) ? arg2 : [];
+    return new AppError(message, 403, errors);
   }
 
-  static validationError(errors: AppErrorDetails[] = []): AppError {
-    return new AppError('Validation failed', 422, errors);
+  static notFound(message?: string): AppError;
+  static notFound(errors?: AppErrorDetails[]): AppError;
+  static notFound(errors?: AppErrorDetails[], message?: string): AppError;
+  static notFound(
+    arg1: string | AppErrorDetails[] = 'Resource not found',
+    arg2: AppErrorDetails[] | string = []
+  ): AppError {
+    if (Array.isArray(arg1)) {
+      const errors = arg1;
+      const message = typeof arg2 === 'string' ? arg2 : 'Resource not found';
+      return new AppError(message, 404, errors);
+    }
+
+    const message = arg1;
+    const errors = Array.isArray(arg2) ? arg2 : [];
+    return new AppError(message, 404, errors);
   }
 
-  static serverError(message = 'Internal server error'): AppError {
-    return new AppError(message, 500, []);
+  static conflict(message?: string): AppError;
+  static conflict(errors?: AppErrorDetails[]): AppError;
+  static conflict(errors?: AppErrorDetails[], message?: string): AppError;
+  static conflict(
+    arg1: string | AppErrorDetails[] = 'Conflict',
+    arg2: AppErrorDetails[] | string = []
+  ): AppError {
+    if (Array.isArray(arg1)) {
+      const errors = arg1;
+      const message = typeof arg2 === 'string' ? arg2 : 'Conflict';
+      return new AppError(message, 409, errors);
+    }
+
+    const message = arg1;
+    const errors = Array.isArray(arg2) ? arg2 : [];
+    return new AppError(message, 409, errors);
   }
 
-  static unauthorized(message = 'Unauthorized'): AppError {
-    return new AppError(message, 401, []);
+  static validationError(message?: string): AppError;
+  static validationError(errors?: AppErrorDetails[]): AppError;
+  static validationError(errors?: AppErrorDetails[], message?: string): AppError;
+  static validationError(
+    arg1: string | AppErrorDetails[] = 'Validation failed',
+    arg2: AppErrorDetails[] | string = []
+  ): AppError {
+    if (Array.isArray(arg1)) {
+      const errors = arg1;
+      const message = typeof arg2 === 'string' ? arg2 : 'Validation failed';
+      return new AppError(message, 422, errors);
+    }
+
+    const message = typeof arg1 === 'string' ? arg1 : 'Validation failed';
+    const errors = Array.isArray(arg1) ? arg1 : Array.isArray(arg2) ? arg2 : [];
+    return new AppError(message, 422, errors);
   }
 
-  static forbidden(message = 'Forbidden resource'): AppError {
-    return new AppError(message, 403, []);
+  static tooManyRequests(message?: string): AppError;
+  static tooManyRequests(errors?: AppErrorDetails[]): AppError;
+  static tooManyRequests(errors?: AppErrorDetails[], message?: string): AppError;
+  static tooManyRequests(
+    arg1: string | AppErrorDetails[] = 'Too many requests',
+    arg2: AppErrorDetails[] | string = []
+  ): AppError {
+    if (Array.isArray(arg1)) {
+      const errors = arg1;
+      const message = typeof arg2 === 'string' ? arg2 : 'Too many requests';
+      return new AppError(message, 429, errors);
+    }
+
+    const message = arg1;
+    const errors = Array.isArray(arg2) ? arg2 : [];
+    return new AppError(message, 429, errors);
   }
 
-  static tooManyRequests(message = 'Too many requests'): AppError {
-    return new AppError(message, 429, []);
+  static serverError(message?: string): AppError;
+  static serverError(errors?: AppErrorDetails[]): AppError;
+  static serverError(errors?: AppErrorDetails[], message?: string): AppError;
+  static serverError(
+    arg1: string | AppErrorDetails[] = 'Internal server error',
+    arg2: AppErrorDetails[] | string = []
+  ): AppError {
+    if (Array.isArray(arg1)) {
+      const errors = arg1;
+      const message = typeof arg2 === 'string' ? arg2 : 'Internal server error';
+      return new AppError(message, 500, errors);
+    }
+
+    const message = arg1;
+    const errors = Array.isArray(arg2) ? arg2 : [];
+    return new AppError(message, 500, errors);
   }
 }

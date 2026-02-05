@@ -35,7 +35,7 @@ export async function getAllUsers(req: Request, res: Response): Promise<Response
   const page = parseInt(req.query.page as string) || 1;
   const limit = parseInt(req.query.limit as string) || 10;
 
-  const { users, currentPage, totalPages, totalCount } = await userService.findAll({
+  const { data, currentPage, totalPages, totalCount } = await userService.findAll({
     page,
     limit
   });
@@ -51,7 +51,7 @@ export async function getAllUsers(req: Request, res: Response): Promise<Response
 
   return ApiResponse.successWithPagination(
     res,
-    users,
+    data,
     pagination,
     'Users retrieved successfully'
   );

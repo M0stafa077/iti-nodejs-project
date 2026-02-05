@@ -1,29 +1,23 @@
-import Joi from 'joi';
+import { z } from 'zod';
 import type { ValidationSchema } from '../../types/index';
 
-const createPostJoiSchema = Joi.object({
-  title: Joi.string().required().messages({
-    'any.required': 'Title is required',
-    'string.empty': 'Title cannot be empty'
-  }),
-  content: Joi.string().required().messages({
-    'any.required': 'Content is required',
-    'string.empty': 'Content cannot be empty'
-  }),
-  author: Joi.string().required().messages({
-    'any.required': 'Author is required',
-    'string.empty': 'Author cannot be empty'
-  }),
-  tags: Joi.array().items(Joi.string()).default([]),
-  published: Joi.boolean().default(false),
-  likes: Joi.number().integer().min(0).default(0),
-  userId: Joi.string().hex().length(24).required().messages({
-    'any.required': 'User ID is required',
-    'string.hex': 'User ID must be a valid hex string',
-    'string.length': 'User ID must be 24 characters long'
-  })
+const createPostBodySchema = z.object({
+  title: z.string({ error: 'Title is required' }).min(1, 'Title cannot be empty'),
+  content: z
+    .string({ error: 'Content is required' })
+    .min(1, 'Content cannot be empty'),
+  author: z.string({ error: 'Author is required' }).min(1, 'Author cannot be empty'),
+  tags: z.array(z.string()).default([]),
+  published: z.boolean().default(false),
+  likes: z.number().int().min(0).default(0),
+  userId: z
+    .string({ error: 'User ID is required' })
+    .length(24, 'User ID must be 24 characters long')
+    .regex(/^[a-f0-9]+$/i, 'User ID must be a valid hex string')
 });
 
 export const createPostSchema: ValidationSchema = {
-  body: createPostJoiSchema
+  body: createPostBodySchema
 };
+
+export type CreatePostInput = z.infer<typeof createPostBodySchema>;

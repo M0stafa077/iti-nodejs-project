@@ -33,12 +33,12 @@ export async function getAllPosts(
   const page = parseInt(req.query.page as string) || 1;
   const limit = parseInt(req.query.limit as string) || 10;
 
-  const { posts, currentPage, totalPages, totalCount } = await postService.findAll({
+  const { data, currentPage, totalPages, totalCount } = await postService.findAll({
     page,
     limit
   });
 
-  const postsRes = posts.map((post) => {
+  const postsRes = data.map((post) => {
     const postObj = post.toJSON() as Record<string, unknown>;
     const userId = postObj.userId as IUser;
     postObj.isOwner = userId._id.toString() === req.user.userId;
