@@ -3,6 +3,8 @@ import { ApiResponse, AppError } from '../utils/index';
 import * as commentService from '../services/comment.service';
 import type { AuthenticatedRequest } from '../types/index';
 import type { CreateCommentInput } from '../schemas/comment';
+import type { ICommentWithTimestamps } from '../types/comments';
+import { postService, emailService, userService } from '@/services';
 
 export async function createComment(
   req: AuthenticatedRequest,
@@ -15,6 +17,8 @@ export async function createComment(
     { content, postId, parentCommentId },
     userId
   );
+
+  sendCommentNotification(comment, userId, postId, parentCommentId);
 
   return ApiResponse.created(res, comment, 'Comment created successfully');
 }
@@ -124,4 +128,90 @@ export async function deleteComment(
   await commentService.deleteCommentById(id, userId);
 
   return ApiResponse.success(res, null, 'Comment deleted successfully');
+}
+
+async function sendCommentNotification(
+  comment: ICommentWithTimestamps,
+  userId: string,
+  postId: string,
+  parentCommentId?: string
+): Promise<void> {
+  try {
+    if (parentCommentId) {
+      const [user, parentComment] = await Promise.all([
+        userService.findById(userId),
+        commentService.getCommentById(parentCommentId, userId)
+      ]);
+
+      if (!user || !parentComment) {
+        console.warn('User or parent comment not found for notification');
+        return;
+      }
+
+      const parentCommentAuthor = await userService.findById(parentComment.userId);
+
+      if (!parentCommentAuthor) {
+        console.warn('Parent comment author not found for notification');
+        return;
+      }
+
+      if (parentComment.userId === userId) {
+        return;
+      }
+
+      await emailService.sendReplyNotification(
+        {
+          email: parentCommentAuthor.email,
+          name: parentCommentAuthor.name
+        },
+        {
+          name: user.name,
+          email: user.email
+        },
+        {
+          _id: parentComment._id,
+          content: parentComment.content
+        },
+        {
+          _id: comment._id.toString(),
+          content: comment.content
+        }
+      );
+    } else {
+      const [user, { post, author }] = await Promise.all([
+        userService.findById(userId),
+        postService.getPostById(postId)
+      ]);
+
+      if (!user) {
+        console.warn('User not found for notification');
+        return;
+      }
+
+      if (author._id.toString() === userId) {
+        return;
+      }
+
+      await emailService.sendCommentNotification(
+        {
+          email: author.email,
+          name: author.name
+        },
+        {
+          name: user.name,
+          email: user.email
+        },
+        {
+          _id: post._id.toString(),
+          title: post.title
+        },
+        {
+          _id: comment._id.toString(),
+          content: comment.content
+        }
+      );
+    }
+  } catch (error) {
+    console.error('Background notification failed:', error);
+  }
 }

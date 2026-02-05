@@ -235,3 +235,5 @@ export type {
   LikesCountResult,
   CheckLikeResult
 } from './likes';
+
+export * from './mail';

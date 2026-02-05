@@ -1,10 +1,12 @@
+import { AppError } from '@/utils';
 import { Post } from '../models';
 import type {
   IPost,
   IPostInput,
   IPostUpdate,
   PaginationOptions,
-  PaginatedResult
+  PaginatedResult,
+  IUser
 } from '../types';
 
 export async function create(postData: IPostInput): Promise<IPost> {
@@ -52,4 +54,19 @@ export async function update(
 
 export async function deleteById(id: string): Promise<IPost | null> {
   return await Post.findByIdAndDelete(id);
+}
+
+export async function getPostById(
+  id: string
+): Promise<{ post: IPost; author: IUser }> {
+  const post = await Post.findById(id).populate('userId');
+
+  if (!post) {
+    throw AppError.notFound([{ message: 'Post not found' }]);
+  }
+
+  const postObj = post.toObject();
+  const author = post.userId.toJSON() as IUser;
+
+  return { post: postObj, author };
 }

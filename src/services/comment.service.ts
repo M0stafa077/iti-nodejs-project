@@ -1,6 +1,6 @@
 import { CreateCommentInput } from '@/schemas/comment';
 import { Comment, Post } from '@/models';
-import type { IComment, ICommentWithOwner } from '@/types/comments';
+import type { ICommentWithOwner, ICommentWithTimestamps } from '@/types/comments';
 import type { PaginationOptions, PaginatedResult } from '@/types';
 import { AppError } from '@/utils';
 import { ObjectId } from 'mongoose';
@@ -19,7 +19,7 @@ type LeanComment = Omit<ICommentWithOwner, 'isOwner'> & { _id: ObjectId };
 export async function createComment(
   commentData: CreateCommentInput,
   userId: string
-): Promise<IComment> {
+): Promise<ICommentWithTimestamps> {
   const post = await Post.findById(commentData.postId);
   if (!post) {
     throw AppError.badRequest([{ message: 'Post not found' }]);
@@ -32,7 +32,8 @@ export async function createComment(
     isEdited: false
   });
 
-  return await comment.save();
+  const savedComment = await comment.save();
+  return savedComment.toObject() as unknown as ICommentWithTimestamps;
 }
 
 export async function getCommentsForPost(
@@ -96,7 +97,7 @@ export async function updateCommentById(
   id: string,
   commentData: CommentUpdate,
   userId: string
-): Promise<IComment> {
+): Promise<ICommentWithTimestamps> {
   const comment = await Comment.findById(id);
 
   if (!comment) {
@@ -117,7 +118,11 @@ export async function updateCommentById(
     { new: true, runValidators: true }
   );
 
-  return updatedComment!;
+  if (!updatedComment) {
+    throw AppError.notFound([{ message: 'Comment not found after update' }]);
+  }
+
+  return updatedComment.toObject() as unknown as ICommentWithTimestamps;
 }
 
 export async function deleteCommentById(id: string, userId: string) {

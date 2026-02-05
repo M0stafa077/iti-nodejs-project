@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import bcrypt from 'bcrypt';
 import { ApiResponse, signAccessToken, AppError } from '../utils/index';
 import { authService, userService } from '../services/index';
+import { sendWelcomeEmail } from '@/services/mail.service';
 
 export async function signup(req: Request, res: Response): Promise<Response> {
   const { name, email, password, age } = req.body as {
@@ -21,6 +22,8 @@ export async function signup(req: Request, res: Response): Promise<Response> {
   });
 
   const accessToken = signAccessToken({ id: user._id.toString(), role: user.role });
+
+  await sendWelcomeEmail({ name: user.name, email: user.email });
 
   return ApiResponse.success(
     res,
