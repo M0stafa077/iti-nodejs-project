@@ -12,6 +12,8 @@ classDiagram
         +String password
         +String role
         +Number age
+        +String profilePicture
+        +String profilePictureFileId
         +Date createdAt
         +Date updatedAt
     }
@@ -24,9 +26,16 @@ classDiagram
         +Boolean published
         +Number likes
         +ObjectId userId
+        +IPostImage[] images
         +Date createdAt
         +Date updatedAt
     }
+
+    class IPostImage {
+        +String url
+        +String fileId
+    }
+    Post *-- IPostImage : contains
 
     class Donation {
         +String sessionId
@@ -65,6 +74,8 @@ classDiagram
         +findByEmail(email)
         +update(id, updateData)
         +deleteById(id)
+        +updateProfilePicture(userId, url, fileId)
+        +removeProfilePicture(userId)
     }
 
     class PostService {
@@ -73,6 +84,14 @@ classDiagram
         +findById(id)
         +update(id, updateData)
         +deleteById(id)
+        +addImages(postId, images)
+        +removePostImage(postId, imageId)
+    }
+
+    class ImageKitService {
+        +uploadImage(file, folder, fileName)
+        +deleteImage(fileId)
+        +getImageUrl(src, transformationString)
     }
 
     class AuthService {
@@ -110,6 +129,8 @@ classDiagram
         +getUserById(req, res)
         +updateUser(req, res)
         +deleteUser(req, res)
+        +uploadProfilePicture(req, res)
+        +deleteProfilePicture(req, res)
     }
 
     class PostController {
@@ -118,6 +139,8 @@ classDiagram
         +getPostById(req, res)
         +updatePost(req, res)
         +deletePost(req, res)
+        +uploadPostImages(req, res)
+        +deletePostImage(req, res)
     }
 
     class AuthController {
@@ -141,7 +164,9 @@ classDiagram
 
     %% Controller -> Service Dependencies
     UserController ..> UserService : uses
+    UserController ..> ImageKitService : uses
     PostController ..> PostService : uses
+    PostController ..> ImageKitService : uses
     AuthController ..> AuthService : uses
     AuthController ..> UserService : uses
     DonationController ..> DonationService : uses
@@ -163,19 +188,34 @@ classDiagram
 
 - **Controller**: `UserController`
   - Handles HTTP requests for user management (CRUD).
+  - Handles profile picture upload (`uploadProfilePicture`) and removal (`deleteProfilePicture`).
 - **Service**: `UserService`
   - Contains business logic and interacts with the `User` model.
+  - `updateProfilePicture(userId, url, fileId)` and `removeProfilePicture(userId)` for image URLs.
 - **Model**: `User`
-  - Mongoose schema defining the user data structure.
+  - Mongoose schema defining the user data structure (includes optional `profilePicture`, `profilePictureFileId`).
 
 ### Post Module
 
 - **Controller**: `PostController`
   - Handles HTTP requests for posts (CRUD).
+  - Handles post image upload (`uploadPostImages`) and single image delete (`deletePostImage`).
 - **Service**: `PostService`
   - Contains business logic and interacts with the `Post` model.
+  - `addImages(postId, images)` and `removePostImage(postId, imageId)` for post images.
 - **Model**: `Post`
-  - Mongoose schema defining the post data structure.
+  - Mongoose schema defining the post data structure (includes `images` array of `{ url, fileId }`).
+
+### Image Handling (Multer + ImageKit)
+
+- **Service**: `ImageKitService` (`services/imageKit.service.ts`)
+  - `uploadImage(file, folder, fileName)` – uploads file buffer to ImageKit, returns `{ url, fileId }`.
+  - `deleteImage(fileId)` – deletes file from ImageKit by ID.
+  - `getImageUrl(src, transformationString)` – builds optimized/transformed image URL.
+- **Middleware**: Upload middleware (`middlewares/upload.middleware.ts`)
+  - `uploadProfilePicture` – single file, field `profilePicture`, max 2MB, jpeg/png, memory storage.
+  - `uploadPostImages` – multiple files, field `images`, max 5MB each, jpeg/png/webp, memory storage.
+- **Storage**: ImageKit (env: `IMAGEKIT_PRIVATE_KEY`, `IMAGEKIT_URL_ENDPOINT`). Optional Sharp compression in controllers before upload.
 
 ### Donation Module
 
@@ -274,30 +314,66 @@ sequenceDiagram
     end
 ```
 
+### Example: Profile Picture Upload Flow
+
+```mermaid
+sequenceDiagram
+    participant Client
+    participant Router as Routes
+    participant Auth as authenticate
+    participant Multer as uploadProfilePicture
+    participant Ctrl as UserController
+    participant Svc as UserService
+    participant ImageKitSvc as ImageKitService
+    participant ImageKit as ImageKit CDN
+    participant DB as Database
+
+    Client->>Router: POST /api/users/profile-picture<br/>multipart (profilePicture)
+    Router->>Auth: Check JWT
+    Auth-->>Router: ✓ Authenticated
+    Router->>Multer: Validate file (2MB, jpeg/png)
+    Multer-->>Router: ✓ req.file
+    Router->>Ctrl: uploadProfilePicture(req, res)
+    Ctrl->>Ctrl: Sharp compress (400px, quality 85)
+    Ctrl->>ImageKitSvc: uploadImage(file, "profile-pictures")
+    ImageKitSvc->>ImageKit: Upload file
+    ImageKit-->>ImageKitSvc: { url, fileId }
+    ImageKitSvc-->>Ctrl: { url, fileId }
+    Ctrl->>Svc: updateProfilePicture(userId, url, fileId)
+    Svc->>DB: Update user
+    DB-->>Svc: updated user
+    Svc-->>Ctrl: user
+    Ctrl-->>Client: 200 OK<br/>{ profilePicture, fileId }
+```
+
 ### All API Endpoints
 
-| Method        | Endpoint                | Auth       | Validation             | Description       |
-| ------------- | ----------------------- | ---------- | ---------------------- | ----------------- |
+| Method        | Endpoint                         | Auth        | Validation                        | Description            |
+| ------------- | -------------------------------- | ----------- | --------------------------------- | ---------------------- |
 | **Auth**      |
-| POST          | `/api/auth/signup`      | ❌         | ✅ signupSchema        | Register new user |
-| POST          | `/api/auth/login`       | ❌         | ✅ loginSchema         | Login user        |
+| POST          | `/api/auth/signup`               | ❌          | ✅ signupSchema                   | Register new user      |
+| POST          | `/api/auth/login`                | ❌          | ✅ loginSchema                    | Login user             |
 | **Users**     |
-| GET           | `/api/users`            | ✅ (admin) | ❌                     | Get all users     |
-| GET           | `/api/users/:id`        | ✅         | ✅ getUserSchema       | Get user by ID    |
-| PATCH         | `/api/users/:id`        | ✅         | ✅ updateUserSchema    | Update user       |
-| DELETE        | `/api/users/:id`        | ✅         | ✅ getUserSchema       | Delete user       |
+| GET           | `/api/users`                     | ✅ (admin)  | ❌                                | Get all users          |
+| GET           | `/api/users/:id`                 | ✅          | ✅ getUserSchema                  | Get user by ID         |
+| PATCH         | `/api/users/:id`                 | ✅          | ✅ updateUserSchema               | Update user            |
+| DELETE        | `/api/users/:id`                 | ✅          | ✅ getUserSchema                  | Delete user            |
+| POST          | `/api/users/profile-picture`     | ✅          | multer (profilePicture)           | Upload profile picture |
+| DELETE        | `/api/users/profile-picture`     | ✅          | ❌                                | Delete profile picture |
 | **Posts**     |
-| POST          | `/api/posts`            | ✅         | ✅ createPostSchema    | Create post       |
-| GET           | `/api/posts`            | ✅         | ❌                     | Get all posts     |
-| GET           | `/api/posts/:id`        | ✅         | ✅ getPostSchema       | Get post by ID    |
-| PATCH         | `/api/posts/:id`        | ✅         | ✅ updatePostSchema    | Update post       |
-| DELETE        | `/api/posts/:id`        | ✅         | ✅ getPostSchema       | Delete post       |
+| POST          | `/api/posts`                     | ✅          | ✅ createPostSchema               | Create post            |
+| GET           | `/api/posts`                     | ✅          | ❌                                | Get all posts          |
+| GET           | `/api/posts/:id`                 | ✅          | ✅ getPostSchema                  | Get post by ID         |
+| PATCH         | `/api/posts/:id`                 | ✅          | ✅ updatePostSchema               | Update post            |
+| DELETE        | `/api/posts/:id`                 | ✅          | ✅ getPostSchema                  | Delete post            |
+| POST          | `/api/posts/:id/images`          | ✅ (author) | ✅ getPostSchema, multer (images) | Upload images to post  |
+| DELETE        | `/api/posts/:id/images/:imageId` | ✅ (author) | ✅ deletePostImageSchema          | Delete post image      |
 | **Donations** |
-| POST          | `/api/donation`         | ✅         | ✅ donateSchema        | Create donation   |
-| POST          | `/api/donation/webhook` | ❌         | ❌                     | Kashier webhook   |
+| POST          | `/api/donation`                  | ✅          | ✅ donateSchema                   | Create donation        |
+| POST          | `/api/donation/webhook`          | ❌          | ❌                                | Kashier webhook        |
 | **Comments**  |
-| POST          | `/api/comments`         | ✅         | ✅ createCommentSchema | Create comment    |
-| GET           | `/api/comments`         | ✅         | ✅ getCommentsSchema   | Get comments      |
-| GET           | `/api/comments/:id`     | ✅         | ✅ getCommentSchema    | Get comment by ID |
-| PATCH         | `/api/comments/:id`     | ✅         | ✅ updateCommentSchema | Update comment    |
-| DELETE        | `/api/comments/:id`     | ✅         | ✅ deleteCommentSchema | Delete comment    |
+| POST          | `/api/comments`                  | ✅          | ✅ createCommentSchema            | Create comment         |
+| GET           | `/api/comments`                  | ✅          | ✅ getCommentsSchema              | Get comments           |
+| GET           | `/api/comments/:id`              | ✅          | ✅ getCommentSchema               | Get comment by ID      |
+| PATCH         | `/api/comments/:id`              | ✅          | ✅ updateCommentSchema            | Update comment         |
+| DELETE        | `/api/comments/:id`              | ✅          | ✅ deleteCommentSchema            | Delete comment         |

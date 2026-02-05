@@ -1,5 +1,5 @@
 import mongoose, { Schema, type Model } from 'mongoose';
-import type { IUser, UserRole } from '../types/index';
+import type { IUser, UserRole } from '../types';
 
 interface UserDocument extends IUser {
   __v?: number;
@@ -30,7 +30,11 @@ const userSchema = new Schema<IUser>(
       required: true,
       min: 18,
       max: 150
-    }
+    },
+    profilePicture: { type: String, default: undefined },
+    profilePictureFileId: { type: String, default: undefined },
+    passwordResetToken: { type: String, default: undefined },
+    passwordResetExpires: { type: Date, default: undefined }
   },
   {
     timestamps: true,
@@ -38,6 +42,8 @@ const userSchema = new Schema<IUser>(
       transform(_doc, ret: Partial<UserDocument>) {
         delete ret.__v;
         delete ret.password;
+        delete ret.passwordResetToken;
+        delete ret.passwordResetExpires;
         return ret;
       }
     }

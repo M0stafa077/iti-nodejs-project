@@ -53,3 +53,23 @@ export async function update(
 export async function deleteById(id: string): Promise<IUser | null> {
   return await User.findByIdAndDelete(id);
 }
+
+export async function updateProfilePicture(
+  userId: string,
+  url: string,
+  fileId?: string
+): Promise<IUser | null> {
+  return await User.findByIdAndUpdate(
+    userId,
+    { profilePicture: url, profilePictureFileId: fileId ?? undefined },
+    { new: true, runValidators: true }
+  );
+}
+
+export async function removeProfilePicture(userId: string): Promise<IUser | null> {
+  return await User.findByIdAndUpdate(
+    userId,
+    { $unset: { profilePicture: 1, profilePictureFileId: 1 } },
+    { new: true, runValidators: true }
+  );
+}

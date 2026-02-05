@@ -1,13 +1,96 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
-import { validateSchema, authenticate, authorize } from '../middlewares/index';
-import { userController, likeController } from '../controllers/index';
-import { updateUserSchema, getUserSchema } from '../schemas/user/index';
-import { getUserLikesSchema } from '../schemas/like';
-import type { AuthenticatedRequest } from '../types/index';
+import {
+  validateSchema,
+  authenticate,
+  authorize,
+  uploadProfilePicture,
+  forgotPasswordRateLimiter
+} from '@/middlewares';
+import { userController, likeController } from '@/controllers';
+import {
+  updateUserSchema,
+  getUserSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
+  changePasswordSchema
+} from '@/schemas/user';
+import { getUserLikesSchema } from '@/schemas/like';
+import type { AuthenticatedRequest } from '@/types';
 
 const router = Router();
 
+router.post(
+  '/forgot-password',
+  forgotPasswordRateLimiter,
+  validateSchema(forgotPasswordSchema),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      return await userController.forgotPassword(req, res);
+    } catch (error) {
+      next(error);
+      return undefined;
+    }
+  }
+);
+
+router.post(
+  '/reset-password',
+  validateSchema(resetPasswordSchema),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      return await userController.resetPassword(req, res);
+    } catch (error) {
+      next(error);
+      return undefined;
+    }
+  }
+);
+
 router.use(authenticate);
+
+router.patch(
+  '/change-password',
+  validateSchema(changePasswordSchema),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      return await userController.changePassword(req as AuthenticatedRequest, res);
+    } catch (error) {
+      next(error);
+      return undefined;
+    }
+  }
+);
+
+router.post(
+  '/profile-picture',
+  uploadProfilePicture,
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      return await userController.uploadProfilePicture(
+        req as AuthenticatedRequest,
+        res
+      );
+    } catch (error) {
+      next(error);
+      return undefined;
+    }
+  }
+);
+
+router.delete(
+  '/profile-picture',
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      return await userController.deleteProfilePicture(
+        req as AuthenticatedRequest,
+        res
+      );
+    } catch (error) {
+      next(error);
+      return undefined;
+    }
+  }
+);
 
 router.get(
   '/',

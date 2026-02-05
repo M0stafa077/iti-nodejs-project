@@ -36,6 +36,15 @@ const postSchema = new Schema<IPost>(
       type: Schema.Types.ObjectId,
       ref: 'User',
       required: true
+    },
+    images: {
+      type: [
+        {
+          url: { type: String, required: true },
+          fileId: { type: String, required: true }
+        }
+      ],
+      default: []
     }
   },
   {

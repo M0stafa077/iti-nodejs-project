@@ -2,6 +2,7 @@ import { AppError } from '@/utils';
 import { Post } from '../models';
 import type {
   IPost,
+  IPostImage,
   IPostInput,
   IPostUpdate,
   PaginationOptions,
@@ -69,4 +70,31 @@ export async function getPostById(
   const author = post.userId.toJSON() as IUser;
 
   return { post: postObj, author };
+}
+
+export async function addImages(
+  postId: string,
+  images: IPostImage[]
+): Promise<IPost | null> {
+  return await Post.findByIdAndUpdate(
+    postId,
+    { $push: { images: { $each: images } } },
+    { new: true, runValidators: true }
+  ).populate('userId', { name: 1, email: 1 });
+}
+
+export async function removePostImage(
+  postId: string,
+  imageId: string
+): Promise<IPostImage | null> {
+  const post = await Post.findById(postId);
+  if (!post || !post.images?.length) return null;
+
+  const image = post.images.find((img) => img.fileId === imageId);
+  if (!image) return null;
+
+  await Post.findByIdAndUpdate(postId, {
+    $pull: { images: { fileId: imageId } }
+  });
+  return image;
 }

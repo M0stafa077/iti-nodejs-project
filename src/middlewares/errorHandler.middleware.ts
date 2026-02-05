@@ -1,5 +1,11 @@
 import type { Request, Response, NextFunction, ErrorRequestHandler } from 'express';
-import { ApiResponse, AppError } from '../utils/index';
+import { ApiResponse, AppError } from '@/utils';
+
+interface MulterError extends Error {
+  code?: string;
+  field?: string;
+  storageErrors?: Error[];
+}
 
 interface MongooseValidationError extends Error {
   name: 'ValidationError';
@@ -35,6 +41,14 @@ function isMongoDuplicateKeyError(error: unknown): error is MongoDuplicateKeyErr
   );
 }
 
+function isMulterError(error: unknown): error is MulterError {
+  return (
+    error instanceof Error &&
+    'code' in error &&
+    typeof (error as MulterError).code === 'string'
+  );
+}
+
 export const errorHandler: ErrorRequestHandler = (
   err: unknown,
   _req: Request,
@@ -65,6 +79,26 @@ export const errorHandler: ErrorRequestHandler = (
     const field = Object.keys(err.keyPattern)[0] ?? 'field';
     const errors = [{ message: `${field} already exists`, field }];
     ApiResponse.conflict(res, `${field} already exists`, errors);
+    return;
+  }
+
+  if (isMulterError(err)) {
+    let message: string;
+    switch (err.code) {
+      case 'LIMIT_FILE_SIZE':
+        message = 'File too large';
+        break;
+      case 'LIMIT_FILE_COUNT':
+        message = 'Too many files';
+        break;
+      case 'LIMIT_UNEXPECTED_FILE':
+        message = 'Unexpected field name for file upload';
+        break;
+      default:
+        message = err.message || 'File upload error';
+        break;
+    }
+    ApiResponse.badRequest(res, message, [{ message }]);
     return;
   }
 

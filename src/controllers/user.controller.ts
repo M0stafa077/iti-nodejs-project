@@ -1,7 +1,13 @@
 import type { Request, Response } from 'express';
-import { ApiResponse, AppError } from '../utils/index';
-import { userService } from '../services/index';
-import type { AuthenticatedRequest, IUserUpdate, UserRole } from '../types/index';
+import sharp from 'sharp';
+import bcrypt from 'bcrypt';
+import { ApiResponse, AppError } from '../utils';
+import { userService, imageKitService, passwordResetService } from '../services';
+import {
+  sendPasswordResetEmail,
+  sendPasswordResetConfirmation
+} from '@/services/mail.service';
+import type { AuthenticatedRequest, IUserUpdate, UserRole } from '../types';
 
 interface CreateUserBody {
   name: string;
@@ -112,4 +118,161 @@ export async function deleteUser(req: Request, res: Response): Promise<Response>
   }
 
   return ApiResponse.success(res, user, 'User deleted successfully');
+}
+
+export async function uploadProfilePicture(
+  req: AuthenticatedRequest,
+  res: Response
+): Promise<Response> {
+  const file = req.file;
+  if (!file) {
+    throw AppError.badRequest('Profile picture file is required');
+  }
+
+  const userId = req.user.userId;
+  const user = await userService.findById(userId);
+  if (!user) {
+    throw AppError.notFound('User not found');
+  }
+
+  let buffer = file.buffer;
+  let mimetype = file.mimetype;
+  try {
+    const compressed = await sharp(buffer)
+      .resize(400, 400, { fit: 'inside', withoutEnlargement: true })
+      .jpeg({ quality: 85 })
+      .toBuffer();
+    buffer = compressed;
+    mimetype = 'image/jpeg';
+  } catch {
+    // keep original if sharp fails
+  }
+
+  const fileForUpload: Express.Multer.File = {
+    ...file,
+    buffer,
+    mimetype
+  };
+
+  if (user.profilePictureFileId) {
+    try {
+      await imageKitService.deleteImage(user.profilePictureFileId);
+    } catch {
+      // continue even if delete fails (e.g. already removed)
+    }
+  }
+
+  const { url, fileId } = await imageKitService.uploadImage(
+    fileForUpload,
+    'profile-pictures',
+    `profile-${userId}`
+  );
+
+  const updated = await userService.updateProfilePicture(userId, url, fileId);
+  if (!updated) {
+    throw AppError.notFound('User not found');
+  }
+
+  return ApiResponse.success(
+    res,
+    { profilePicture: updated.profilePicture, fileId },
+    'Profile picture updated successfully'
+  );
+}
+
+export async function deleteProfilePicture(
+  req: AuthenticatedRequest,
+  res: Response
+): Promise<Response> {
+  const userId = req.user.userId;
+  const user = await userService.findById(userId);
+  if (!user) {
+    throw AppError.notFound('User not found');
+  }
+
+  if (user.profilePictureFileId) {
+    try {
+      await imageKitService.deleteImage(user.profilePictureFileId);
+    } catch {}
+  }
+
+  const updated = await userService.removeProfilePicture(userId);
+  if (!updated) {
+    throw AppError.notFound('User not found');
+  }
+
+  return ApiResponse.success(
+    res,
+    { profilePicture: null },
+    'Profile picture removed'
+  );
+}
+
+export async function forgotPassword(
+  req: Request,
+  res: Response
+): Promise<Response> {
+  const { email } = req.body as { email: string };
+
+  const user = await userService.findByEmail(email);
+
+  if (user) {
+    const { plainToken } = passwordResetService.generateResetToken();
+    await passwordResetService.saveResetToken(user._id.toString(), plainToken);
+    await sendPasswordResetEmail({ name: user.name, email: user.email }, plainToken);
+  }
+
+  return ApiResponse.success(
+    res,
+    null,
+    'If an account exists with this email, you will receive a password reset link shortly.'
+  );
+}
+
+export async function resetPassword(req: Request, res: Response): Promise<Response> {
+  const { token, newPassword } = req.body as { token: string; newPassword: string };
+
+  const updated = await passwordResetService.resetPassword(token, newPassword);
+
+  if (!updated) {
+    throw AppError.badRequest('Invalid or expired reset token');
+  }
+
+  await sendPasswordResetConfirmation({
+    name: updated.name,
+    email: updated.email
+  });
+
+  return ApiResponse.success(
+    res,
+    null,
+    'Password has been reset successfully. You can now log in with your new password.'
+  );
+}
+
+export async function changePassword(
+  req: AuthenticatedRequest,
+  res: Response
+): Promise<Response> {
+  const userId = req.user.userId;
+
+  const { currentPassword, newPassword } = req.body as {
+    currentPassword: string;
+    newPassword: string;
+  };
+
+  const user = await userService.findById(userId);
+  if (!user) {
+    throw AppError.notFound('User not found');
+  }
+
+  const isCurrentValid = await bcrypt.compare(currentPassword, user.password);
+  if (!isCurrentValid) {
+    throw AppError.unauthorized('Current password is incorrect');
+  }
+
+  const hashedPassword = await bcrypt.hash(newPassword, 12);
+  await userService.update(userId, { password: hashedPassword });
+
+  return ApiResponse.success(res, null, 'Password changed successfully');
 }

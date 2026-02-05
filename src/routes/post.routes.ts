@@ -1,14 +1,15 @@
 import { Router, type Request, type Response } from 'express';
-import { validateSchema, authenticate } from '../middlewares/index';
-import { postController } from '../controllers/index';
-import * as commentController from '../controllers/comment.controller';
+import { validateSchema, authenticate, uploadPostImages } from '@/middlewares';
+import { postController } from '@/controllers';
+import { commentController } from '@/controllers';
 import {
   createPostSchema,
   updatePostSchema,
-  getPostSchema
-} from '../schemas/post/index';
-import { getPostCommentsSchema } from '../schemas/comment';
-import type { AuthenticatedRequest } from '../types/index';
+  getPostSchema,
+  deletePostImageSchema
+} from '@/schemas/post';
+import { getPostCommentsSchema } from '@/schemas/comment';
+import type { AuthenticatedRequest } from '@/types';
 
 const router = Router();
 
@@ -25,6 +26,23 @@ router.post(
 router.get('/', async (req: Request, res: Response) => {
   return await postController.getAllPosts(req as AuthenticatedRequest, res);
 });
+
+router.post(
+  '/:id/images',
+  validateSchema(getPostSchema),
+  uploadPostImages,
+  async (req: Request, res: Response) => {
+    return await postController.uploadPostImages(req as AuthenticatedRequest, res);
+  }
+);
+
+router.delete(
+  '/:id/images/:imageId',
+  validateSchema(deletePostImageSchema),
+  async (req: Request, res: Response) => {
+    return await postController.deletePostImage(req as AuthenticatedRequest, res);
+  }
+);
 
 router.get(
   '/:id',

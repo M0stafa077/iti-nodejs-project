@@ -1,6 +1,7 @@
 import type { Response } from 'express';
+import sharp from 'sharp';
 import { ApiResponse, AppError } from '../utils/index';
-import { postService } from '../services/index';
+import { postService, imageKitService } from '../services/index';
 import type { AuthenticatedRequest, IPostUpdate, IUser } from '../types/index';
 
 export async function createPost(
@@ -131,4 +132,110 @@ export async function deletePost(
   await postService.deleteById(postId);
 
   return ApiResponse.success(res, null, 'Post deleted successfully');
+}
+
+export async function uploadPostImages(
+  req: AuthenticatedRequest,
+  res: Response
+): Promise<Response> {
+  const postId = req.params.id as string;
+  const files = req.files as Express.Multer.File[] | undefined;
+
+  if (!files?.length) {
+    throw AppError.badRequest('At least one image is required');
+  }
+
+  const post = await postService.findById(postId);
+  if (!post) {
+    throw AppError.notFound('Post not found');
+  }
+
+  const postUserId = post.userId as IUser;
+  if (postUserId._id.toString() !== req.user.userId) {
+    throw AppError.unauthorized('You are not authorized to add images to this post');
+  }
+
+  const uploaded: { url: string; fileId: string }[] = [];
+
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i];
+    if (!file) continue;
+
+    let buffer = file.buffer;
+    let mimetype = file.mimetype;
+    try {
+      const compressed = await sharp(buffer)
+        .resize(1200, 1200, { fit: 'inside', withoutEnlargement: true })
+        .jpeg({ quality: 85 })
+        .toBuffer();
+      buffer = compressed;
+      mimetype = 'image/jpeg';
+    } catch {
+      // keep original
+    }
+
+    const fileForUpload: Express.Multer.File = {
+      fieldname: file.fieldname ?? 'images',
+      originalname: file.originalname ?? `image-${i}`,
+      encoding: file.encoding ?? '7bit',
+      mimetype,
+      buffer,
+      size: buffer.length,
+      stream: file.stream,
+      destination: file.destination,
+      filename: file.filename,
+      path: file.path
+    };
+
+    const { url, fileId } = await imageKitService.uploadImage(
+      fileForUpload,
+      'post-images',
+      `post-${postId}-${Date.now()}-${i}`
+    );
+    uploaded.push({ url, fileId });
+  }
+
+  const updated = await postService.addImages(postId, uploaded);
+  if (!updated) {
+    throw AppError.notFound('Post not found');
+  }
+
+  return ApiResponse.created(
+    res,
+    { images: updated.images },
+    'Images added to post successfully'
+  );
+}
+
+export async function deletePostImage(
+  req: AuthenticatedRequest,
+  res: Response
+): Promise<Response> {
+  const postId = req.params.id as string;
+  const imageId = req.params.imageId as string;
+
+  const post = await postService.findById(postId);
+  if (!post) {
+    throw AppError.notFound('Post not found');
+  }
+
+  const postUserId = post.userId as IUser;
+  if (postUserId._id.toString() !== req.user.userId) {
+    throw AppError.unauthorized(
+      'You are not authorized to remove images from this post'
+    );
+  }
+
+  const removed = await postService.removePostImage(postId, imageId);
+  if (!removed) {
+    throw AppError.notFound('Image not found in this post');
+  }
+
+  try {
+    await imageKitService.deleteImage(removed.fileId);
+  } catch {
+    // continue - image removed from post either way
+  }
+
+  return ApiResponse.success(res, { removed: true }, 'Post image deleted');
 }

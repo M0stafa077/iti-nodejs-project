@@ -15,6 +15,10 @@ export interface IUser extends Document {
   password: string;
   role: UserRole;
   age: number;
+  profilePicture?: string;
+  profilePictureFileId?: string;
+  passwordResetToken?: string;
+  passwordResetExpires?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -33,11 +37,18 @@ export interface IUserUpdate {
   password?: string | undefined;
   role?: UserRole | undefined;
   age?: number | undefined;
+  profilePicture?: string | undefined;
+  profilePictureFileId?: string | undefined;
 }
 
 // ============================================
 // Post Types
 // ============================================
+
+export interface IPostImage {
+  url: string;
+  fileId: string;
+}
 
 export interface IPost extends Document {
   _id: Types.ObjectId;
@@ -48,6 +59,7 @@ export interface IPost extends Document {
   published: boolean;
   likes: number;
   userId: Types.ObjectId | IUser;
+  images?: IPostImage[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -69,6 +81,7 @@ export interface IPostUpdate {
   tags?: string[] | undefined;
   published?: boolean | undefined;
   likes?: number | undefined;
+  images?: IPostImage[] | undefined;
 }
 
 export interface IPostWithOwner extends Omit<IPost, 'userId'> {
